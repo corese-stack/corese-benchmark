@@ -4,7 +4,7 @@
 
 PYTHON     := python
 WORKFLOW   := python-utils/workflow.py
-ENGINES    ?= corese.local,corese.4.6.5,jena.6.2.0,rdf4j.5.3.2
+ENGINES    ?= corese.local,corese.4.6.5,jena.6.2.0,rdf4j.6.1.0
 DATASETS   ?= dbpedia
 FORMATS    ?=
 MODE       ?= all
