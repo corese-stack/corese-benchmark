@@ -16,6 +16,23 @@ repositories {
     }
 }
 
+// mapdb:3.1.0 (pulled transitively by rdf4j-collection-factory-mapdb3) declares open version
+// ranges that force Gradle to query Maven Central metadata on every build, triggering HTTP 429
+// rate-limit errors in CI. Pin the ranges to known-good fixed versions.
+configurations.configureEach {
+    resolutionStrategy.eachDependency { DependencyResolveDetails details ->
+        if (details.requested.group == 'org.jetbrains.kotlin'
+                && details.requested.name == 'kotlin-stdlib') {
+            details.useVersion '1.9.25'
+            details.because 'pin mapdb transitive range [1.9.22,1.9.999) to avoid Maven Central 429'
+        }
+        if (details.requested.group == 'org.eclipse.collections') {
+            details.useVersion '10.4.0'
+            details.because 'pin mapdb transitive range [7.0.0,10.10.90) to avoid Maven Central 429'
+        }
+    }
+}
+
 // CoreseDriver   → Corese 4.x API (RuleEngine.OWL_RL int constant)
 // CoreseNextDriver → Corese 5 API from libs/*.jar
 // The two drivers use incompatible RuleEngine classes — compile only the one that matches the build.
