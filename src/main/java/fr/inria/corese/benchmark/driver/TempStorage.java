@@ -74,9 +74,12 @@ final class TempStorage {
         if (path == null) {
             return;
         }
-        if (deleteQuietly(path)) {
-            PENDING.remove(path);
-        }
+        // Always deregister: once the driver is closed, the shutdown hook no longer needs to
+        // track this path. The deletion itself is best-effort; on Windows, TDB2 / LMDB may
+        // hold file locks that prevent immediate removal — the OS will reclaim the files on
+        // process exit regardless.
+        PENDING.remove(path);
+        deleteQuietly(path);
     }
 
     /**

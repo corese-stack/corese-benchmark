@@ -83,7 +83,11 @@ class ConvertDatasetsTest {
         Path backing = Files.createDirectory(directory.resolve("backing"));
         Path view = Files.createDirectory(directory.resolve("view"));
         Path source = Files.writeString(backing.resolve("data.nt"), "<urn:s> <urn:p> <urn:o> .");
-        Files.createSymbolicLink(view.resolve("data.nt"), source);
+        try {
+            Files.createSymbolicLink(view.resolve("data.nt"), source);
+        } catch (UnsupportedOperationException | java.io.IOException e) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, "Symlinks unsupported: " + e.getMessage());
+        }
         Path target = Files.writeString(backing.resolve("data.ttl"), "old backing output");
         // A nonempty directory at the temporary output path forces serialization to fail.
         Path blocked = Files.createDirectory(backing.resolve("data.ttl.tmp"));
@@ -92,7 +96,11 @@ class ConvertDatasetsTest {
         ConvertDatasets.main(new String[]{"--formats=ttl", view.toString()});
         assertFalse(Files.exists(stale));
         assertEquals("old backing output", Files.readString(target));
-        Files.createSymbolicLink(stale, target);
+        try {
+            Files.createSymbolicLink(stale, target);
+        } catch (UnsupportedOperationException | java.io.IOException e) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false, "Symlinks unsupported: " + e.getMessage());
+        }
         ConvertDatasets.main(new String[]{"--formats=ttl", view.toString()});
         assertFalse(Files.exists(stale, java.nio.file.LinkOption.NOFOLLOW_LINKS));
     }
