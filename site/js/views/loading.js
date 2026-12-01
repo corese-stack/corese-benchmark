@@ -683,10 +683,6 @@ export class LoadingView {
 		body.appendChild(canvas);
 
 		section.appendChild(body);
-		const caption = document.createElement("p");
-		caption.className = "status-chart-caption";
-		caption.textContent = "Bars show measured throughput. Badges show unmeasurable runs: ⚠ OOM · ◷ TIMEOUT · × ERROR · — MISSING.";
-		section.appendChild(caption);
 		return section;
 	}
 
