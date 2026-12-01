@@ -1511,6 +1511,10 @@ export class LoadingView {
 						}),
 						tooltip: {
 							callbacks: {
+								labelColor: (ctx) => ({
+									borderColor: ctx.dataset.borderColor,
+									backgroundColor: ctx.dataset.borderColor,
+								}),
 								title: (items) => {
 									if (!items || items.length === 0) return "";
 									return `Elapsed Time: ${items[0].parsed.x.toFixed(2)} s`;
@@ -1528,7 +1532,7 @@ export class LoadingView {
 									const lines = [
 										"",
 										`Peak observed: ${ds._maxHeap.toFixed(1)} MiB`,
-										`Dataset size: ${ds._totalTriples.toLocaleString()} triples (progression: final-only)`,
+										`Dataset size: ${ds._totalTriples.toLocaleString()} triples`,
 									];
 									if (ds._loadingDurSec !== null) {
 										lines.push(`Ingestion completed at: ~${ds._loadingDurSec.toFixed(2)} s`);
