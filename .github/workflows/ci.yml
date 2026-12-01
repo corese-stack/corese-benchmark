@@ -70,6 +70,66 @@ env:
 
 jobs:
 
+  # ─── Detect whether a push to main needs a full benchmark run ─────────────
+  detect-changes:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      run_benchmark: ${{ steps.filter.outputs.run_benchmark }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Classify changed files
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" != "push" ]; then
+            echo "run_benchmark=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "run_benchmark=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" || true)
+          if [ -z "$CHANGED" ]; then
+            echo "run_benchmark=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          RUN_BENCH=false
+          while IFS= read -r file; do
+            case "$file" in
+              site/data/*) RUN_BENCH=true ;;
+              site/*|docs/*|*.md|.github/workflows/ci.yml) ;;
+              *) RUN_BENCH=true ;;
+            esac
+          done <<< "$CHANGED"
+
+          echo "run_benchmark=$RUN_BENCH" >> "$GITHUB_OUTPUT"
+
+  # ─── Fast Pages artifact upload for site-only pushes to main ──────────────
+  site-build:
+    needs: detect-changes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.detect-changes.outputs.run_benchmark == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./site
+
   # ─── Smoke test on PR (GitHub-hosted, fast) ───────────────────────────────
   smoke-test:
     if: github.event_name == 'pull_request'
@@ -116,7 +176,8 @@ jobs:
 
   # ─── Benchmark (self-hosted): push / cron / dispatch / manual ─────────────
   benchmark-run:
-    if: github.event_name != 'pull_request'
+    needs: detect-changes
+    if: github.event_name != 'pull_request' && needs.detect-changes.outputs.run_benchmark == 'true'
     runs-on: [self-hosted, corese-benchmark]
     timeout-minutes: 720
     outputs:
@@ -340,8 +401,8 @@ jobs:
 
   # ─── Deploy to GitHub Pages (main branch only) ───────────────────────────
   deploy-pages:
-    needs: benchmark-run
-    if: ${{ needs.benchmark-run.result == 'success' && github.ref == 'refs/heads/main' && needs.benchmark-run.outputs.publishable == 'true' }}
+    needs: [benchmark-run, site-build]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && ((needs.benchmark-run.result == 'success' && needs.benchmark-run.outputs.publishable == 'true') || needs.site-build.result == 'success') }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
