@@ -57,8 +57,7 @@ tbody.has-focus tr[data-engine-key].is-row-highlighted {
 }
 
 /* Accent border on pinned row */
-tbody.has-focus tr[data-engine-key].is-row-pinned td:first-child,
-tbody.has-focus tr[data-sf-query].is-row-pinned th:first-child {
+tbody.has-focus tr[data-engine-key].is-row-pinned td:first-child {
 	border-left: 3px solid var(--focus);
 }
 
@@ -81,10 +80,6 @@ tbody.has-focus tr[data-sf-query].is-row-related {
 tbody tr[data-sf-query] {
 	cursor: pointer;
 	transition: background-color 100ms ease;
-}
-
-tbody tr[data-sf-query]:hover {
-	background-color: var(--bg-hover);
 }
 
 /* Individual latency result cells */

@@ -95,7 +95,7 @@
 	white-space: nowrap;
 }
 
-.data-table tr:hover td {
+.data-table tr:not([data-sf-query]):hover td {
 	background: var(--bg-hover);
 }
 

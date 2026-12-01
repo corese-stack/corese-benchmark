@@ -97,7 +97,9 @@ export class SparqlFeaturesView {
  #sourceCache = new Map();
  #chartController = null;
  #legendHover = hoverSource();
+ #tableHover = hoverSource();
  #canvasHover = hoverSource();
+ #featureHover = hoverSource();
  #cachedQueryFeatureMap = null;
 
  constructor(container, data, engines = []) {
@@ -246,6 +248,16 @@ export class SparqlFeaturesView {
  }
 
  #handleSelectionClick(target) {
+  const featureButton = target.closest("[data-sf-feature-toggle]");
+  if (featureButton) {
+   focusStore.togglePin({ kind: "feature", key: featureButton.dataset.sfFeatureToggle });
+   return;
+  }
+  const engineButton = target.closest("[data-sf-engine-toggle]");
+  if (engineButton) {
+   focusStore.togglePin({ kind: "engine", key: engineButton.closest("th").dataset.engineKey });
+   return;
+  }
   const cell = target.closest("td[data-cell-key]");
   if (cell) {
    const key = cell.dataset.cellKey;
@@ -304,7 +316,9 @@ export class SparqlFeaturesView {
   this.#controller?.abort();
   this.#chartController?.abort();
   this.#legendHover.clear();
+  this.#tableHover.clear();
   this.#canvasHover.clear();
+  this.#featureHover.clear();
   this.#chart?.destroy();
   this.#chart = null;
   this.#root.replaceChildren();
@@ -363,7 +377,7 @@ export class SparqlFeaturesView {
       <span class="badge-pinned" style="display:none;" aria-live="polite">Pinned · <kbd>Esc</kbd> to reset</span>
      </span>
     </div>
-    <div class="section-body"><div class="sf-chart"><canvas role="img" aria-label="Median execution time by feature and engine, in milliseconds. Query measurements follow in Query details."></canvas></div><p class="chart-empty" data-sf-chart-empty role="status" hidden></p></div>
+    <div class="section-body"><div class="sf-chart"><canvas role="img" aria-label="Median execution time by feature and engine, in milliseconds. Query measurements follow in Query details."></canvas><div data-sf-chart-labels></div></div><p class="chart-empty" data-sf-chart-empty role="status" hidden></p></div>
    </section>
    <section class="dashboard-section" aria-labelledby="sf-table-title">
     <div class="section-header">
@@ -378,7 +392,26 @@ export class SparqlFeaturesView {
   `;
   wrapper.insertAdjacentHTML("beforeend", sectionsHtml);
   this.#root.replaceChildren(wrapper);
+  const table = wrapper.querySelector("[data-sf-table]");
+  const { signal } = this.#controller;
+  table.addEventListener("mouseover", (event) => this.#handleTableHover(event), { signal });
+  table.addEventListener("mouseleave", () => this.#tableHover.clear(), { signal });
   this.#refresh();
+ }
+
+ #handleTableHover(event) {
+  const cell = event.target.closest("tr[data-sf-query] td[data-engine-key]");
+  const engineHeader = event.target.closest("th[data-engine-key]");
+  const queryRow = event.target.closest("tr[data-sf-query]");
+  if (cell) {
+   this.#tableHover.set({ kind: "cell", key: cell.dataset.cellKey });
+  } else if (engineHeader) {
+   this.#tableHover.set({ kind: "engine", key: engineHeader.dataset.engineKey });
+  } else if (queryRow) {
+   this.#tableHover.set({ kind: "query", key: queryRow.dataset.sfQuery });
+  } else {
+   this.#tableHover.clear();
+  }
  }
 
  #refresh() {
@@ -472,6 +505,11 @@ export class SparqlFeaturesView {
   this.#root.querySelectorAll(".badge-pinned").forEach((badge) => {
    badge.style.display = isPinned ? "inline-flex" : "none";
   });
+  this.#root.querySelectorAll("[data-sf-feature-toggle]").forEach((button) => {
+   const key = button.dataset.sfFeatureToggle;
+   button.classList.toggle("is-feature-highlighted", focus?.target.kind === "feature" && focus.target.key === key);
+   button.setAttribute("aria-pressed", String(raw.pinned?.kind === "feature" && raw.pinned.key === key));
+  });
 
   const target = focus?.target || null;
   const targetEngine = engineKeyOf(target);
@@ -481,6 +519,11 @@ export class SparqlFeaturesView {
   };
 
   // Update table container, rows, and cells
+  this.#root.querySelectorAll("[data-sf-table] th[data-engine-key]").forEach((header) => {
+   header.classList.toggle("is-column-highlighted", target?.kind === "engine" && header.dataset.engineKey === targetEngine);
+   header.querySelector("[data-sf-engine-toggle]").setAttribute("aria-pressed",
+    String(raw.pinned?.kind === "engine" && raw.pinned.key === header.dataset.engineKey));
+  });
   const tbody = this.#root.querySelector("[data-sf-table] tbody");
   if (tbody) {
    tbody.classList.toggle("has-focus", Boolean(focus));
@@ -489,7 +532,6 @@ export class SparqlFeaturesView {
     const rowPresentation = presentationFor(target, { kind: "query", queryKey }, context);
     row.classList.toggle("is-row-highlighted", rowPresentation === "selected");
     row.classList.toggle("is-row-related", rowPresentation === "related");
-    row.classList.toggle("is-row-pinned", Boolean(raw.pinned?.kind === "query" && raw.pinned.key === queryKey));
     const btn = row.querySelector("button[data-sf-query-toggle]");
     if (btn) btn.setAttribute("aria-pressed", rowPresentation === "selected" && isPinned ? "true" : "false");
 
@@ -498,10 +540,9 @@ export class SparqlFeaturesView {
      const cellEngine = cell.dataset.engineKey;
      const cellPresentation = presentationFor(target, { kind: "cell", engine: cellEngine, queryKey }, context);
      cell.querySelector(".table-pin")?.setAttribute("aria-pressed", String(raw.pinned?.kind === "cell" && raw.pinned.key === cell.dataset.cellKey));
-     cell.classList.toggle("is-cell-selected", cellPresentation === "selected");
+     cell.classList.toggle("is-cell-selected", target?.kind === "cell" && cellPresentation === "selected");
      cell.classList.toggle("is-cell-related", cellPresentation === "related");
      cell.classList.toggle("is-column-highlighted", target?.kind === "engine" && cellEngine === targetEngine);
-     cell.classList.toggle("is-column-pinned", target?.kind === "engine" && cellEngine === targetEngine && isPinned);
     });
    });
   }
@@ -539,15 +580,42 @@ export class SparqlFeaturesView {
   this.#chart.update();
  }
 
+ #createFeatureLabels(container, features, signal) {
+  const buttons = features.map((feature) => {
+   const button = document.createElement("button");
+   button.type = "button";
+   button.dataset.sfFeatureToggle = feature;
+   button.textContent = FEATURES[feature];
+   button.setAttribute("aria-pressed", "false");
+   button.addEventListener("pointerenter", () => this.#featureHover.set({ kind: "feature", key: feature }), { signal });
+   button.addEventListener("pointerleave", () => this.#featureHover.clear(), { signal });
+   return button;
+  });
+  container.replaceChildren(...buttons);
+  return {
+   id: "featureLabels",
+   afterLayout(chart) {
+    const axis = chart.scales.y;
+    buttons.forEach((button, index) => {
+     button.style.left = `${axis.left + 4}px`;
+     button.style.right = `${chart.width - axis.right + 4}px`;
+     button.style.top = `${axis.getPixelForTick(index)}px`;
+    });
+   },
+  };
+ }
+
  #renderChart(queries, engines) {
   this.#chartController?.abort();
   this.#legendHover.clear();
   this.#canvasHover.clear();
+  this.#featureHover.clear();
   this.#chart?.destroy();
   this.#chart = null;
   const series = featureTimings(queries, this.#index, engines);
   const features = FEATURE_IDS.filter((feature) => queries.some((query) => query.primaryFeature === feature));
   const canvas = this.#root.querySelector("canvas");
+  const labels = this.#root.querySelector("[data-sf-chart-labels]");
   const empty = this.#root.querySelector("[data-sf-chart-empty]");
   const hasTimings = series.some((entry) => entry.axes.some((axis) => axis.medianMs !== null));
   const available = typeof globalThis.Chart === "function";
@@ -562,7 +630,10 @@ export class SparqlFeaturesView {
    empty.textContent = "";
   }
   canvas.parentElement.hidden = !empty.hidden;
-  if (!empty.hidden) return;
+  if (!empty.hidden) {
+   labels.replaceChildren();
+   return;
+  }
   // Allow each engine bar its own space, including when many versions are selected.
   canvas.parentElement.style.height = `${Math.max(360, features.length * Math.max(76, engines.length * 24 + 22) + 90)}px`;
   this.#chartController = new AbortController();
@@ -575,7 +646,7 @@ export class SparqlFeaturesView {
   const { text, grid } = getChartThemeTokens();
   this.#chart = new globalThis.Chart(canvas, {
    type: "bar",
-   plugins: [createStatusBadgePlugin()],
+   plugins: [createStatusBadgePlugin(), this.#createFeatureLabels(labels, features, this.#chartController.signal)],
    data: { labels: features.map((feature) => FEATURES[feature]), datasets: series.map((entry) => {
     const style = getEngineStyle(parseEngineId(entry.engine), this.#data.enginesCatalog);
     const statuses = features.map((feature) => {
@@ -605,7 +676,8 @@ export class SparqlFeaturesView {
       ...(logarithmic ? { min: Math.max(Number.MIN_VALUE, 10 ** (Math.floor(Math.log10(minimum)) - 1)) } : {}), grid: { color: colorWithAlpha(grid, 0.6) },
       ticks: { color: text, maxTicksLimit: 6, callback: tickLabel },
       title: { display: true, text: logarithmic ? "Execution time (ms, logarithmic scale)" : "Execution time (ms)", color: text } },
-     y: { grid: { display: false }, ticks: { color: text, autoSkip: false, padding: 12, font: { size: 12 } } },
+     // Keep the tick gutter for the DOM buttons.
+     y: { grid: { display: false }, ticks: { color: "transparent", autoSkip: false, padding: 12, font: { size: 12 } } },
     },
     plugins: {
      legend: createEngineLegendConfig({
@@ -667,9 +739,17 @@ export class SparqlFeaturesView {
    const sortDir = this.#state.direction === "asc" ? "ascending" : "descending";
    const ariaSort = isSorted ? ` aria-sort="${sortDir}"` : "";
    const indicator = renderEngineIndicatorSvg(getEngineStyle(parseEngineId(engine), this.#data.enginesCatalog));
-   return `<th scope="col" data-engine-key="${esc(engine)}" style="text-align: right;"${ariaSort}><button type="button" data-sf-sort="${esc(sortKey)}" aria-label="Sort by ${esc(engine)} median execution time" style="display: inline-flex; align-items: center; justify-content: flex-end; width: 100%; gap: 6px;">${indicator}<span>${esc(engine)}</span></button></th>`;
+   let sortIcon = "↕";
+   if (isSorted) sortIcon = sortDir === "ascending" ? "↑" : "↓";
+   return `<th scope="col" data-engine-key="${esc(engine)}"${ariaSort}>
+    <div class="sf-engine-header">
+     <button type="button" data-sf-engine-toggle aria-label="Pin engine ${esc(engine)}" aria-pressed="false">${indicator}<span>${esc(engine)}</span></button>
+     <button type="button" data-sf-sort="${esc(sortKey)}" aria-label="Sort by ${esc(engine)} median execution time"><span aria-hidden="true">${sortIcon}</span></button>
+    </div>
+   </th>`;
   };
 
+  this.#tableHover.clear();
   this.#root.querySelector("[data-sf-table]").innerHTML = `<table class="data-table"><thead>
    <tr>${baseColumns.map(([key, label]) => header(key, label)).join("")}${engines.map(engineHeader).join("")}</tr></thead>
    <tbody>${sorted.map((query) => this.#renderQueryRow(query, engines)).join("")}</tbody></table>`;
