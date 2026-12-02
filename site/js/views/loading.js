@@ -3,7 +3,7 @@
  * Evaluates ingestion throughput, retained heap, and JVM heap telemetry across engines.
  */
 
-import { attachChartPointerInteraction, colorWithAlpha, createEngineLegendConfig, getChartThemeTokens, createStatusBadgePlugin, normalizeRunStatus, formatStatusBadgeLabel } from "../chart-utils.js";
+import { attachChartPointerInteraction, attachInteractiveAxisLabels, colorWithAlpha, createEngineLegendConfig, getChartThemeTokens, createStatusBadgePlugin, normalizeRunStatus, formatStatusBadgeLabel, pointStyleForGlyph } from "../chart-utils.js";
 import { createProtocolTile, populateDatasetCards } from "../components/protocol-tile.js";
 import { escapeHtml, formatEngineId, isBranchVersion, parseEngineId } from "../engine-id.js";
 import {
@@ -55,6 +55,7 @@ export class LoadingView {
 	#charts = new Map();
 	#canvasHover = hoverSource();
 	#legendHover = hoverSource();
+	#axisHover = hoverSource();
 	#tableHover = hoverSource();
 	#state = {
 		dataset: "bowlogna",
@@ -98,6 +99,9 @@ export class LoadingView {
 			}
 		}
 		focusStore.retainEngines(this.#activeEngines.map(formatEngineId));
+		if (focusStore.state.pinned?.kind === "format" && !this.#state.formats.has(focusStore.state.pinned.key)) {
+			focusStore.unpin();
+		}
 		this.#state.pin = focusStore.state.pinned;
 		this.render();
 	}
@@ -111,6 +115,7 @@ export class LoadingView {
 	destroy() {
 		this.#canvasHover.clear();
 		this.#legendHover.clear();
+		this.#axisHover.clear();
 		this.#tableHover.clear();
 		if (this.#renderAbortController) {
 			this.#renderAbortController.abort();
@@ -206,6 +211,8 @@ export class LoadingView {
 				if (focus) {
 					if (focus.target.kind === "engine") {
 						isMatch = eKey === focus.target.key;
+					} else if (focus.target.kind === "format") {
+						isMatch = mKey?.split("|")[1] === focus.target.key;
 					} else if (focus.target.kind === "measure") {
 						isMatch = mKey === focus.target.key;
 					}
@@ -231,6 +238,7 @@ export class LoadingView {
 
 		this.#charts.forEach((chart, chartKey) => {
 			if (!chart?.data?.datasets) return;
+			chart._syncAxisLabels?.();
 
 			if (chartKey === "memory" || chartKey === "disk") {
 				// Horizontal bar chart: 1 dataset, each bar = 1 engine
@@ -240,7 +248,7 @@ export class LoadingView {
 
 				const colors = chart._engineKeys.map((eKey, idx) => {
 					const baseColor = Array.isArray(baseColors) ? baseColors[idx] : baseColors;
-					if (!focus) return baseColor;
+					if (!focus || focus.target.kind === "format") return baseColor;
 
 					const targetEng = engineKeyOf(focus.target);
 					return eKey === targetEng ? baseColor : colorWithAlpha(baseColor, 0.22);
@@ -267,6 +275,8 @@ export class LoadingView {
 					let isMatch = false;
 					if (focus.target.kind === "engine") {
 						isMatch = eKey === focus.target.key;
+					} else if (focus.target.kind === "format") {
+						isMatch = mKey?.split("|")[1] === focus.target.key;
 					} else if (focus.target.kind === "measure") {
 						const [targetEng, targetFmt] = focus.target.key.split("|");
 						isMatch = eKey === targetEng && (!format || format === targetFmt);
@@ -299,6 +309,8 @@ export class LoadingView {
 				if (focus.target.kind === "engine") {
 					const isEngineMatch = eKey === focus.target.key;
 					ds.backgroundColor = isEngineMatch ? baseColor : colorWithAlpha(baseColor, 0.22);
+				} else if (focus.target.kind === "format") {
+					ds.backgroundColor = activeFormats.map((fmt) => (fmt === focus.target.key ? baseColor : colorWithAlpha(baseColor, 0.22)));
 				} else if (focus.target.kind === "measure") {
 					const [targetEng, targetFmt] = focus.target.key.split("|");
 					const colors = activeFormats.map((fmt) => {
@@ -318,6 +330,7 @@ export class LoadingView {
 		this.#canvasHover.clear();
 		this.#tableHover.clear();
 		this.#legendHover.clear();
+		this.#axisHover.clear();
 		if (this.#renderAbortController) {
 			this.#renderAbortController.abort();
 		}
@@ -636,6 +649,9 @@ export class LoadingView {
 						return;
 					}
 					nextFormats.delete(fmt);
+					if (focusStore.state.pinned?.kind === "format" && focusStore.state.pinned.key === fmt) {
+						focusStore.unpin();
+					}
 				} else {
 					nextFormats.add(fmt);
 				}
@@ -730,6 +746,7 @@ export class LoadingView {
 				maxBarThickness: 36,
 				_engineKey: engConfig.key,
 				_baseColor: color,
+				_pointStyle: pointStyleForGlyph(engConfig.style?.glyph),
 			};
 		});
 
@@ -784,7 +801,10 @@ export class LoadingView {
 					scales: {
 						x: {
 							grid: { color: gridColor },
-							ticks: { color: textColor, font: { weight: 600 } },
+							ticks: {
+								color: "transparent",
+								font: { weight: 600 },
+							},
 						},
 						y: {
 							beginAtZero: true,
@@ -809,8 +829,25 @@ export class LoadingView {
 				const format = activeFormats[index];
 				return dataset && format ? { kind: "measure", key: `${dataset._engineKey}|${format}` } : null;
 			});
+			chart._syncAxisLabels = attachInteractiveAxisLabels({
+				chart,
+				canvas,
+				axisId: "x",
+				items: activeFormats.map((fmt, idx) => ({
+					key: fmt,
+					label: formatLabels[idx],
+					target: { kind: "format", key: fmt },
+					item: { format: fmt },
+				})),
+				hoverSource: this.#axisHover,
+				focusStore,
+				signal,
+			});
 
 			chart._activeFormats = activeFormats;
+			if (focusStore.state.pinned?.kind === "format" && !activeFormats.includes(focusStore.state.pinned.key)) {
+				focusStore.unpin();
+			}
 			this.#charts.set("summary", chart);
 		} catch (err) {
 			console.error("Failed to render Chart.js summary:", err);
@@ -1016,7 +1053,8 @@ export class LoadingView {
 						y: {
 							grid: { display: false },
 							ticks: {
-								color: textColor,
+								color: "transparent",
+								padding: 12,
 								font: { weight: 600, size: 12 },
 							},
 						},
@@ -1027,6 +1065,20 @@ export class LoadingView {
 			attachChartPointerInteraction(chart, canvas, this.#canvasHover, signal, (_dataset, index) => {
 				const summary = engineSummaries[index];
 				return summary ? { kind: "engine", key: summary.engineKey } : null;
+			});
+			chart._syncAxisLabels = attachInteractiveAxisLabels({
+				chart,
+				canvas,
+				axisId: "y",
+				items: engineSummaries.map((summary) => ({
+					key: summary.engineKey,
+					label: summary.label,
+					target: { kind: "engine", key: summary.engineKey },
+					item: { engine: summary.engineKey },
+				})),
+				hoverSource: this.#axisHover,
+				focusStore,
+				signal,
 			});
 
 			chart._engineKeys = engineKeys;
@@ -1239,7 +1291,7 @@ export class LoadingView {
 						},
 						y: {
 							grid: { display: false },
-							ticks: { color: textColor, font: { weight: 600, size: 12 } },
+							ticks: { color: "transparent", padding: 12, font: { weight: 600, size: 12 } },
 						},
 					},
 				},
@@ -1248,6 +1300,20 @@ export class LoadingView {
 			attachChartPointerInteraction(chart, canvas, this.#canvasHover, signal, (_dataset, index) => {
 				const summary = engineSummaries[index];
 				return summary ? { kind: "engine", key: summary.engineKey } : null;
+			});
+			chart._syncAxisLabels = attachInteractiveAxisLabels({
+				chart,
+				canvas,
+				axisId: "y",
+				items: engineSummaries.map((summary) => ({
+					key: summary.engineKey,
+					label: summary.label,
+					target: { kind: "engine", key: summary.engineKey },
+					item: { engine: summary.engineKey },
+				})),
+				hoverSource: this.#axisHover,
+				focusStore,
+				signal,
 			});
 
 			chart._engineKeys = engineKeys;
@@ -1462,6 +1528,7 @@ export class LoadingView {
 				label: engConfig.label,
 				_engineKey: engConfig.key,
 				_baseColor: engConfig.style.color,
+				_pointStyle: pointStyleForGlyph(engConfig.style?.glyph),
 				_maxHeap: maxHeap,
 				_totalTriples: totalTriples,
 				_loadingDurSec: loadingDurSec,
@@ -1586,6 +1653,7 @@ export class LoadingView {
 			// Reset legend hover on canvas pointerleave / pointercancel
 			const clearLegendOnExit = () => {
 				this.#legendHover.clear();
+		this.#axisHover.clear();
 			};
 			canvas.addEventListener("pointerleave", clearLegendOnExit, { signal });
 			canvas.addEventListener("pointercancel", clearLegendOnExit, { signal });

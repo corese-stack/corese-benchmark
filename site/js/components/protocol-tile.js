@@ -8,6 +8,21 @@
  *   - Section 4: Target Execution Environment & Hardware (CPU, RAM, OS, JVM, commit link)
  */
 
+function formatProtocolSummaryMeta(mode, reps, generatedAt) {
+	const generatedLabel = formatGeneratedAt(generatedAt);
+	const baseSummaryMeta = mode === "sparql"
+		? "15 queries · 5 dataset configurations · SPARQL 1.1"
+		: `${reps} measured repetitions · Separate JVM per engine`;
+	return generatedLabel ? `${baseSummaryMeta} · Generated ${generatedLabel}` : baseSummaryMeta;
+}
+
+export function formatGeneratedAt(raw) {
+	if (!raw) return "";
+	const date = new Date(raw);
+	if (Number.isNaN(date.getTime())) return "";
+	return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
 import { escapeHtml } from "../engine-id.js";
 
 const esc = (s) => escapeHtml(String(s ?? ""));
@@ -302,9 +317,7 @@ export function createProtocolTile({
 	const repoRef = rawCommit || "main";
 
 	// Summary Title & Meta
-	const summaryMeta = mode === "sparql"
-		? "15 queries · 5 dataset configurations · SPARQL 1.1"
-		: `${reps} measured repetitions · Separate JVM per engine`;
+	const summaryMeta = formatProtocolSummaryMeta(mode, reps, meta?.generatedAt);
 
 	details.innerHTML = `
 		<summary class="protocol-tile__summary">

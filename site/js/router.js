@@ -144,6 +144,11 @@ export function parseUrlLoading(searchStr) {
 		pin = { kind: "engine", key: rawPin.slice(7) };
 	} else if (rawPin.startsWith("measure:")) {
 		pin = { kind: "measure", key: rawPin.slice(8) };
+	} else if (rawPin.startsWith("format:")) {
+		const fmt = rawPin.slice(7).toLowerCase();
+		if (VALID_FORMATS_SET.has(fmt)) {
+			pin = { kind: "format", key: fmt };
+		}
 	}
 
 	return { dataset, formats, telemetryFormat, section, pin };

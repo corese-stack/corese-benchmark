@@ -4,7 +4,26 @@
  * and Chart.js DOM lifecycle coordination.
  */
 
-import { focusStore, engineKeyOf, matchesEngine } from "./focus-store.js";
+import { focusStore, engineKeyOf, matchesEngine, presentationFor } from "./focus-store.js";
+import { getEngineStyle } from "./engines.js";
+import { parseEngineId } from "./engine-id.js";
+
+const GLYPH_TO_POINT_STYLE = {
+	diamond: "rectRot",
+	square: "rect",
+	triangle: "triangle",
+	circle: "circle",
+};
+
+export function pointStyleForGlyph(glyph) {
+	return GLYPH_TO_POINT_STYLE[glyph] || "circle";
+}
+
+function pointStyleForEngine(engineKey) {
+	if (!engineKey) return "circle";
+	const { glyph } = getEngineStyle(parseEngineId(engineKey));
+	return pointStyleForGlyph(glyph);
+}
 
 const HEX6_REGEX = /^#[0-9a-fA-F]{6}$/;
 const HEX3_REGEX = /^#[0-9a-fA-F]{3}$/;
@@ -195,8 +214,8 @@ export function createEngineLegendConfig({ onEngineHover, onEngineLeave, onEngin
 			font: { family: "Inter, sans-serif", size: 12, weight: 500 },
 			usePointStyle: true,
 			pointStyle: "circle",
-			boxWidth: 8,
-			boxHeight: 8,
+			boxWidth: 10,
+			boxHeight: 10,
 			padding: 16,
 			generateLabels: (c) => {
 				const defaultGen = window.Chart.defaults.plugins.legend.labels.generateLabels;
@@ -214,9 +233,11 @@ export function createEngineLegendConfig({ onEngineHover, onEngineLeave, onEngin
 					}
 
 					const fill = isMatch ? baseColor : colorWithAlpha(baseColor, 0.22);
-					item.fillStyle = fill;
+					const isDisk = ds._isDisk ?? (ds._engineKey ? parseEngineId(ds._engineKey).storageId !== "in-memory" : false);
+					item.fillStyle = isDisk ? "transparent" : fill;
 					item.strokeStyle = fill;
-					item.pointStyle = "circle";
+					item.lineWidth = isDisk ? 1.75 : 0;
+					item.pointStyle = ds._pointStyle || pointStyleForEngine(ds._engineKey);
 					return item;
 				});
 			},
@@ -347,4 +368,111 @@ export function createStatusBadgePlugin() {
 
 function findStatusBadge(chart, x, y) {
 	return chart._statusBadgeHitBoxes?.find((box) => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h) || null;
+}
+
+/**
+ * Renders interactive DOM buttons over a Chart.js category axis ("x" or "y")
+ * so axis labels share the same hover background, pin outline, dimming, and
+ * keyboard accessibility across all dashboard charts.
+ *
+ * Returns a `sync()` function to update button focus/pin states.
+ */
+export function attachInteractiveAxisLabels({ chart, canvas, axisId, items, hoverSource, focusStore: store, signal }) {
+	const host = canvas.parentElement;
+	if (!host) return () => {};
+	if (getComputedStyle(host).position === "static") {
+		host.style.position = "relative";
+	}
+	let overlay = host.querySelector(":scope > .chart-axis-labels");
+	if (!overlay) {
+		overlay = document.createElement("div");
+		overlay.className = "chart-axis-labels";
+		host.appendChild(overlay);
+	}
+
+	const buttons = [];
+	const positionButtons = () => {
+		const scale = chart.scales?.[axisId];
+		if (!scale?.ticks?.length) return;
+		const area = chart.chartArea;
+		for (const { btn, categoryIndex } of buttons) {
+			const tickIndex = scale.ticks.findIndex((t, idx) => (t?.value ?? idx) === categoryIndex);
+			if (tickIndex < 0) {
+				btn.hidden = true;
+				continue;
+			}
+			btn.hidden = false;
+			const pixel = scale.getPixelForTick(tickIndex);
+			if (axisId === "y") {
+				btn.style.top = `${canvas.offsetTop + pixel}px`;
+				const axisLeft = canvas.offsetLeft + (area ? area.left : scale.right);
+				btn.style.right = `${Math.max(4, host.clientWidth - axisLeft + 8)}px`;
+			} else {
+				btn.style.left = `${canvas.offsetLeft + pixel}px`;
+				const axisBottom = canvas.offsetTop + (area ? area.bottom : scale.top);
+				btn.style.top = `${axisBottom + 6}px`;
+			}
+		}
+	};
+
+	const build = () => {
+		overlay.replaceChildren();
+		buttons.length = 0;
+		const scale = chart.scales?.[axisId];
+		if (!scale?.ticks?.length) return;
+
+		for (let i = 0; i < scale.ticks.length; i += 1) {
+			const categoryIndex = scale.ticks[i]?.value ?? i;
+			const entry = items[categoryIndex];
+			if (!entry) continue;
+
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = `chart-axis-label chart-axis-label--${axisId}`;
+			btn.textContent = entry.label;
+			btn.setAttribute("aria-pressed", "false");
+
+			btn.addEventListener("pointerenter", () => hoverSource.set(entry.target), { signal });
+			btn.addEventListener("pointerleave", () => hoverSource.clear(), { signal });
+			btn.addEventListener("click", () => store.togglePin(entry.target), { signal });
+
+			overlay.appendChild(btn);
+			buttons.push({ btn, entry, categoryIndex });
+		}
+		positionButtons();
+	};
+
+	const sync = () => {
+		const focus = store.effectiveFocus;
+		const pinned = store.state.pinned;
+		for (const { btn, entry } of buttons) {
+			const isPinned = Boolean(pinned && pinned.kind === entry.target.kind && pinned.key === entry.target.key);
+			btn.setAttribute("aria-pressed", String(isPinned));
+			const state = focus ? presentationFor(focus.target, entry.item) : "neutral";
+			btn.classList.toggle("is-highlighted", state === "selected" || state === "related");
+			btn.classList.toggle("is-dimmed", state === "unrelated");
+		}
+	};
+
+	build();
+	sync();
+	if (typeof ResizeObserver === "function") {
+		const ro = new ResizeObserver(() => {
+			const scale = chart.scales?.[axisId];
+			const needsRebuild = Boolean(
+				scale?.ticks?.some((t, idx) => !buttons.some((b) => b.categoryIndex === (t?.value ?? idx))),
+			);
+			if (needsRebuild) {
+				build();
+			} else {
+				positionButtons();
+			}
+			sync();
+		});
+		ro.observe(canvas);
+		signal.addEventListener("abort", () => ro.disconnect(), { once: true });
+	}
+	signal.addEventListener("abort", () => overlay.replaceChildren(), { once: true });
+
+	return sync;
 }

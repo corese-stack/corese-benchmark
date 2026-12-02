@@ -107,12 +107,25 @@ function presentationForEngine(tKey, item) {
 	return item.engine === tKey ? "selected" : "unrelated";
 }
 
+function presentationForFormat(tKey, item) {
+	if (item.format) {
+		return item.format === tKey ? "selected" : "unrelated";
+	}
+	if (item.measureKey) {
+		return item.measureKey.split("|")[1] === tKey ? "related" : "unrelated";
+	}
+	return "neutral";
+}
+
 function presentationForMeasure(tKey, item) {
 	if (item.measureKey) {
 		return item.measureKey === tKey ? "selected" : "unrelated";
 	}
+	const [mEngine, mFormat] = tKey.split("|");
+	if (item.format) {
+		return item.format === mFormat ? "related" : "unrelated";
+	}
 	if (!item.engine) return "unrelated";
-	const mEngine = tKey.split("|")[0];
 	return item.engine === mEngine ? "related" : "unrelated";
 }
 
@@ -153,6 +166,8 @@ export function presentationFor(focusTarget, item, context = null) {
 		return presentationForBar(focusTarget, tKey, item, resolveFeature);
 	case "measure":
 		return presentationForMeasure(tKey, item);
+	case "format":
+		return presentationForFormat(tKey, item);
 	default:
 		return "neutral";
 	}

@@ -1,10 +1,10 @@
 /** SPARQL feature timings and original query sources. */
 import { escapeHtml as esc, formatEngineId, parseEngineId } from "../engine-id.js";
-import { attachChartPointerInteraction, colorWithAlpha, createEngineLegendConfig, getChartThemeTokens, createStatusBadgePlugin, normalizeRunStatus, formatStatusBadgeLabel } from "../chart-utils.js";
+import { attachChartPointerInteraction, colorWithAlpha, createEngineLegendConfig, getChartThemeTokens, createStatusBadgePlugin, normalizeRunStatus, formatStatusBadgeLabel, pointStyleForGlyph } from "../chart-utils.js";
 import { getEngineStyle, renderEngineIndicatorSvg } from "../engines.js";
 import { focusStore, hoverSource, engineKeyOf, presentationFor } from "../focus-store.js";
 import { parseUrlSparql, updateUrlSparql } from "../router.js";
-import { createProtocolTile, populateDatasetCards, attachDetailsAnimation, DATASET_CONFIGS, highlightSparql, renderSourceBox } from "../components/protocol-tile.js";
+import { createProtocolTile, formatGeneratedAt, populateDatasetCards, attachDetailsAnimation, DATASET_CONFIGS, highlightSparql, renderSourceBox } from "../components/protocol-tile.js";
 
 export { DATASET_CONFIGS, highlightSparql };
 
@@ -423,7 +423,9 @@ export class SparqlFeaturesView {
   const repoRef = this.#data?.metadata?.gitCommit || "main";
   this.#root.querySelector("[data-sf-chart-meta]").textContent = `${queries.length} queries · Median of query medians · Lower is better`;
   this.#root.querySelector("[data-sf-table-meta]").textContent = `${queries.length} queries · Median execution time (ms) · Lower is better · Result validation`;
-  this.#root.querySelector("[data-sf-protocol-meta]").textContent = `${queries.length} queries · 5 dataset configurations · SPARQL 1.1`;
+  const generatedLabel = formatGeneratedAt(this.#data?.metadata?.generatedAt);
+  const protocolMeta = `${queries.length} queries · 5 dataset configurations · SPARQL 1.1`;
+  this.#root.querySelector("[data-sf-protocol-meta]").textContent = generatedLabel ? `${protocolMeta} · Generated ${generatedLabel}` : protocolMeta;
   const datasets = [...new Set(queries.map((query) => query.dataset))];
 
   // Render Section 1: Datasets Responsive Grid (only if not already populated to preserve DOM state)
@@ -654,7 +656,7 @@ export class SparqlFeaturesView {
      const info = featureStatusSummary(scope, this.#index, entry.engine);
      return { ...info, presentation: (target) => presentationFor(target, { kind: "bar", engine: entry.engine, feature }, { getFeature: (key) => this.#queryFeatureMap().get(key) }) };
     });
-    return { _statuses: statuses, label: entry.engine, _engineKey: entry.engine, _baseColor: style.color, data: features.map((feature) => entry.axes.find((axis) => axis.feature === feature).medianMs),
+    return { _statuses: statuses, label: entry.engine, _engineKey: entry.engine, _baseColor: style.color, _pointStyle: pointStyleForGlyph(style.glyph), data: features.map((feature) => entry.axes.find((axis) => axis.feature === feature).medianMs),
      backgroundColor: style.color, borderColor: style.color, borderWidth: 1,
      borderRadius: 3, maxBarThickness: 20, categoryPercentage: 0.8, barPercentage: 0.9 };
    }) },
