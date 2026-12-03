@@ -388,7 +388,6 @@ html[data-theme="dark"] .miller__item.is-selected {
 }
 
 @media (max-width: 480px) {
-	.topbar__inner,
 	.engines-bar__inner,
 	.dashboard-main {
 		padding-left: 16px;

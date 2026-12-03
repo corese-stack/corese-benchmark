@@ -8,18 +8,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inria+Sans:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <!-- Modular stylesheets for parallel non-blocking streaming (cascade order preserved) -->
-  <link rel="stylesheet" href="css/00-base.css?v=70">
-  <link rel="stylesheet" href="css/10-header.css?v=70">
-  <link rel="stylesheet" href="css/20-engines-toolbar.css?v=70">
-  <link rel="stylesheet" href="css/30-focus.css?v=70">
-  <link rel="stylesheet" href="css/40-engine-picker.css?v=70">
-  <link rel="stylesheet" href="css/50-dashboard.css?v=70">
-  <link rel="stylesheet" href="css/70-navigation.css?v=70">
-  <link rel="stylesheet" href="css/110-loading.css?v=70">
-  <link rel="stylesheet" href="css/130-sparql-features.css?v=70">
+  <link rel="stylesheet" href="css/00-base.css?v=72">
+  <link rel="stylesheet" href="css/10-header.css?v=72">
+  <link rel="stylesheet" href="css/20-engines-toolbar.css?v=72">
+  <link rel="stylesheet" href="css/30-focus.css?v=72">
+  <link rel="stylesheet" href="css/40-engine-picker.css?v=72">
+  <link rel="stylesheet" href="css/50-dashboard.css?v=72">
+  <link rel="stylesheet" href="css/70-navigation.css?v=72">
+  <link rel="stylesheet" href="css/80-footer.css?v=72">
+  <link rel="stylesheet" href="css/110-loading.css?v=72">
+  <link rel="stylesheet" href="css/130-sparql-features.css?v=72">
   <script>
     (() => {
-      const mode = localStorage.getItem('corese-theme-mode') || 'system';
+      const raw = localStorage.getItem('corese-theme-mode');
+      const mode = raw === 'auto' ? 'system' : (raw || 'system');
       const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       let resolved = mode;
       if (mode === 'system') {
@@ -48,7 +50,7 @@
 
         <!-- Active suite tool switcher: Benchmark ▾ -->
         <div class="menu">
-          <button class="menu__trigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="suite-menu" title="Switch to another tool in the Corese Suite">
+          <button class="menu__trigger" type="button" aria-expanded="false" aria-controls="suite-menu" title="Switch to another tool in the Corese Suite">
             <span class="menu__label">Benchmark</span>
             <svg class="menu__chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
               <path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -58,8 +60,8 @@
           <ul class="menu__list" id="suite-menu" aria-label="Corese Suite" hidden>
             <li><a class="menu__item" href="https://github.com/corese-stack/corese-core" target="_blank" rel="noopener">Corese Core</a></li>
             <li><a class="menu__item" href="https://corese.inria.fr/" target="_blank" rel="noopener">Corese Server</a></li>
-            <li><a class="menu__item" href="https://project.inria.fr/corese/" target="_blank" rel="noopener">Corese Command</a></li>
-            <li><a class="menu__item" href="https://project.inria.fr/corese/" target="_blank" rel="noopener">Corese GUI</a></li>
+            <li><a class="menu__item" href="https://github.com/corese-stack/corese-command" target="_blank" rel="noopener">Corese Command</a></li>
+            <li><a class="menu__item" href="https://github.com/corese-stack/corese-gui" target="_blank" rel="noopener">Corese GUI</a></li>
             <li class="menu__divider" aria-hidden="true"></li>
             <li><a class="menu__item is-active" href="./" aria-current="page">Benchmark</a></li>
             <li><a class="menu__item" href="https://corese-stack.github.io/corese-w3c/" target="_blank" rel="noopener">W3C Conformance</a></li>
@@ -165,82 +167,15 @@
     <section class="benchmark-panel" id="benchmark-panel" role="tabpanel" aria-labelledby="tab-loading"></section>
   </main>
 
-  <script src="./vendor/chart.umd.min.js?v=70"></script>
-  <script type="module" src="./js/main.js?v=70"></script>
+  <footer
+    class="corese-footer"
+    data-repo-url="https://github.com/corese-stack/corese-benchmark"
+    data-extra-license="Benchmark datasets and third-party RDF engines remain under their respective licenses."
+  ></footer>
 
-  <script>
-    (() => {
-      const trigger = document.querySelector('.menu__trigger');
-      const list = document.getElementById('suite-menu');
-
-      const setOpen = (open) => {
-        trigger.setAttribute('aria-expanded', String(open));
-        list.hidden = !open;
-      };
-
-      trigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-        setOpen(list.hidden);
-      });
-
-      document.addEventListener('click', (e) => {
-        if (!list.hidden && !list.contains(e.target)) setOpen(false);
-      });
-
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && !list.hidden) {
-          setOpen(false);
-          trigger.focus();
-        }
-      });
-
-      // 3-state theme management: System (default) ➔ Light ➔ Dark ➔ System
-      const themeToggle = document.querySelector('.theme-toggle');
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      const MODES = ['system', 'light', 'dark'];
-      const LABELS = {
-        system: 'Theme: System (automatic)',
-        light: 'Theme: Light',
-        dark: 'Theme: Dark'
-      };
-
-      const getSavedMode = () => {
-        const mode = localStorage.getItem('corese-theme-mode');
-        return MODES.includes(mode) ? mode : 'system';
-      };
-
-      const applyTheme = (mode) => {
-        let resolved = mode;
-        if (mode === 'system') {
-          resolved = mediaQuery.matches ? 'dark' : 'light';
-        }
-        document.documentElement.dataset.theme = resolved;
-        themeToggle.dataset.themeMode = mode;
-        themeToggle.setAttribute('aria-label', LABELS[mode]);
-        themeToggle.setAttribute('title', LABELS[mode]);
-        window.dispatchEvent(new CustomEvent('theme-changed', { detail: { theme: resolved } }));
-      };
-
-      let currentMode = getSavedMode();
-      applyTheme(currentMode);
-
-      themeToggle.addEventListener('click', () => {
-        const nextIdx = (MODES.indexOf(currentMode) + 1) % MODES.length;
-        currentMode = MODES[nextIdx];
-        if (currentMode === 'system') {
-          localStorage.removeItem('corese-theme-mode');
-        } else {
-          localStorage.setItem('corese-theme-mode', currentMode);
-        }
-        applyTheme(currentMode);
-      });
-
-      mediaQuery.addEventListener('change', () => {
-        if (currentMode === 'system') {
-          applyTheme('system');
-        }
-      });
-    })();
-  </script>
+  <script src="./vendor/chart.umd.min.js?v=71"></script>
+  <script type="module" src="./js/main.js?v=71"></script>
+  <script src="js/topbar.js?v=72"></script>
+  <script src="js/footer.js?v=72"></script>
 </body>
 </html>
