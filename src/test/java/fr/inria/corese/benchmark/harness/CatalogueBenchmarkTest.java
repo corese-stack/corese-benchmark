@@ -86,9 +86,9 @@ class CatalogueBenchmarkTest {
         Phase blockedPhase;
         boolean delayMeasurements;
         boolean closed;
-        public void init() { }
-        public void load(String path) { }
-        public void clear() { }
+        public void init() { /* no-op stub */ }
+        public void load(String path) { /* no-op stub */ }
+        public void clear() { /* no-op stub */ }
         public void close() { closed = true; }
         public String getName() { return "stub"; }
         public long getGraphSize() { return 1; }
@@ -97,20 +97,25 @@ class CatalogueBenchmarkTest {
             calls.add(phase.name().toLowerCase());
             try {
                 if (phase == blockedPhase) new CountDownLatch(1).await();
-                if (phase == Phase.MEASUREMENT && delayMeasurements) Thread.sleep(1400);
+                if (phase == Phase.MEASUREMENT && delayMeasurements) {
+                    new CountDownLatch(1).await(1400, TimeUnit.MILLISECONDS);
+                }
             } catch (InterruptedException e) {
                 interrupted.countDown();
                 throw e;
             }
         }
+        @Override
         public long[] queryWithCount(String sparql) throws Exception {
             execute(Phase.WARMUP);
             return new long[]{1, 1};
         }
+        @Override
         public QueryMetrics queryWithMetrics(String sparql) throws Exception {
             execute(Phase.MEASUREMENT);
             return new QueryMetrics(1, 1, 1, 0);
         }
+        @Override
         public ValidationResult validateResult(String sparql) throws Exception {
             execute(Phase.VALIDATION);
             return new ValidationResult("hash", false);

@@ -29,7 +29,8 @@ class SparqlQueryDefinitionTest {
         tags.clear();
         assertEquals(List.of("star"), definition.features());
         assertNull(definition.primaryFeature());
-        assertThrows(UnsupportedOperationException.class, () -> definition.features().clear());
+        var features = definition.features();
+        assertThrows(UnsupportedOperationException.class, features::clear);
     }
 
     @Test

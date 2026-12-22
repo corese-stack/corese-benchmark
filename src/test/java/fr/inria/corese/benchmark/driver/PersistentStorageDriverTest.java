@@ -15,10 +15,11 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PersistentStorageDriverTest {
 
-    private static final String TURTLE_SAMPLE =
-            "@prefix ex: <http://example.org/> .\n" +
-            "ex:s1 ex:p ex:o1 .\n" +
-            "ex:s2 ex:p \"literal value\" .\n";
+    private static final String TURTLE_SAMPLE = """
+            @prefix ex: <http://example.org/> .
+            ex:s1 ex:p ex:o1 .
+            ex:s2 ex:p "literal value" .
+            """;
 
     static Stream<String> persistentEngineNames() {
         return Stream.of(

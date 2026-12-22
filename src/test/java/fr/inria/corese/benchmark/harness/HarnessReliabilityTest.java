@@ -88,8 +88,8 @@ class HarnessReliabilityTest {
         driver.metricGenerator = idx -> {
             if (idx == 0) {
                 try {
-                    Thread.sleep(1500); // Exceeds 1s query timeout
-                } catch (InterruptedException e) {
+                    new java.util.concurrent.CountDownLatch(1).await(1500, java.util.concurrent.TimeUnit.MILLISECONDS); // Exceeds 1s query timeout
+                } catch (InterruptedException _) {
                     Thread.currentThread().interrupt();
                 }
                 return new QueryMetrics(1500.0, 1500.0, 42, 0);
@@ -120,8 +120,8 @@ class HarnessReliabilityTest {
         ControllableMockDriver driver = new ControllableMockDriver("mock.timeout");
         driver.metricGenerator = idx -> {
             try {
-                Thread.sleep(1500);
-            } catch (InterruptedException e) {
+                new java.util.concurrent.CountDownLatch(1).await(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (InterruptedException _) {
                 Thread.currentThread().interrupt();
             }
             return new QueryMetrics(1500.0, 1500.0, 42, 0);
@@ -170,8 +170,8 @@ class HarnessReliabilityTest {
         driver.metricGenerator = idx -> {
             if (idx == 0) {
                 try {
-                    Thread.sleep(1500);
-                } catch (InterruptedException e) {
+                    new java.util.concurrent.CountDownLatch(1).await(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                } catch (InterruptedException _) {
                     Thread.currentThread().interrupt();
                 }
                 return new QueryMetrics(1500.0, 1500.0, -1, 0);

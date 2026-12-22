@@ -5,7 +5,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.stream.Stream;
@@ -14,25 +13,29 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DriverFormatTest {
 
-    private static final String NT_DATA =
-            "<http://example.org/s1> <http://example.org/p> <http://example.org/o1> .\n" +
-            "<http://example.org/s2> <http://example.org/p> \"literal value\" .\n";
+    private static final String NT_DATA = """
+            <http://example.org/s1> <http://example.org/p> <http://example.org/o1> .
+            <http://example.org/s2> <http://example.org/p> "literal value" .
+            """;
 
-    private static final String TTL_DATA =
-            "@prefix ex: <http://example.org/> .\n" +
-            "ex:s1 ex:p ex:o1 .\n" +
-            "ex:s2 ex:p \"literal value\" .\n";
+    private static final String TTL_DATA = """
+            @prefix ex: <http://example.org/> .
+            ex:s1 ex:p ex:o1 .
+            ex:s2 ex:p "literal value" .
+            """;
 
-    private static final String NQ_DATA =
-            "<http://example.org/s1> <http://example.org/p> <http://example.org/o1> <http://example.org/g1> .\n" +
-            "<http://example.org/s2> <http://example.org/p> \"literal value\" <http://example.org/g1> .\n";
+    private static final String NQ_DATA = """
+            <http://example.org/s1> <http://example.org/p> <http://example.org/o1> <http://example.org/g1> .
+            <http://example.org/s2> <http://example.org/p> "literal value" <http://example.org/g1> .
+            """;
 
-    private static final String TRIG_DATA =
-            "@prefix ex: <http://example.org/> .\n" +
-            "ex:g1 {\n" +
-            "  ex:s1 ex:p ex:o1 .\n" +
-            "  ex:s2 ex:p \"literal value\" .\n" +
-            "}\n";
+    private static final String TRIG_DATA = """
+            @prefix ex: <http://example.org/> .
+            ex:g1 {
+              ex:s1 ex:p ex:o1 .
+              ex:s2 ex:p "literal value" .
+            }
+            """;
 
     private static Stream<Arguments> provideDriverAndFormat() {
         return Stream.of(
