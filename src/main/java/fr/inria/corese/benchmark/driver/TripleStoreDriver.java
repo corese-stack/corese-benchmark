@@ -61,6 +61,7 @@ public interface TripleStoreDriver {
      * @return metrics for this execution
      * @throws Exception if the driver raises an error during execution
      */
+    @SuppressWarnings("java:S9395") // Explicit (double) cast triggers java:S1905 in SonarJava.
     default QueryMetrics queryWithMetrics(String sparql) throws Exception {
         long heapBefore = usedHeapBytes();
         long total = query(sparql);

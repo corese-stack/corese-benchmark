@@ -145,7 +145,7 @@ public final class SystemEnvironmentCollector {
                 if (value != null) {
                     try {
                         return Math.round(Double.parseDouble(value.trim()) * 10.0) / 10.0;
-                    } catch (NumberFormatException ignored) {
+                    } catch (NumberFormatException _) {
                         // Fall through to next line / fallback.
                     }
                 }
@@ -163,7 +163,7 @@ public final class SystemEnvironmentCollector {
                     return content;
                 }
             }
-        } catch (java.io.IOException | RuntimeException ignored) {
+        } catch (java.io.IOException | RuntimeException _) {
             // Fall through to the default below.
         }
         return UNKNOWN;
@@ -198,7 +198,7 @@ public final class SystemEnvironmentCollector {
             if (matcher.matches()) {
                 try {
                     return Long.parseLong(matcher.group(1));
-                } catch (NumberFormatException ignored) {
+                } catch (NumberFormatException _) {
                     return -1L;
                 }
             }
@@ -218,7 +218,7 @@ public final class SystemEnvironmentCollector {
                     return Integer.parseInt(content);
                 }
             }
-        } catch (java.io.IOException | RuntimeException ignored) {
+        } catch (java.io.IOException | RuntimeException _) {
             // Fall through to the default below.
         }
         return -1;
@@ -238,7 +238,7 @@ public final class SystemEnvironmentCollector {
                     }
                 }
             }
-        } catch (java.io.IOException | RuntimeException ignored) {
+        } catch (java.io.IOException | RuntimeException _) {
             // Fall through to the fallback below.
         }
         return System.getProperty("os.name", UNKNOWN) + " " + System.getProperty("os.version", "");
@@ -272,7 +272,7 @@ public final class SystemEnvironmentCollector {
             RuntimeMXBean runtimeMXBean = ManagementFactory.getRuntimeMXBean();
             List<String> arguments = runtimeMXBean.getInputArguments();
             return (arguments != null) ? List.copyOf(arguments) : List.of();
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException _) {
             return List.of();
         }
     }
@@ -286,7 +286,7 @@ public final class SystemEnvironmentCollector {
             if (Files.isReadable(path)) {
                 return Files.readAllLines(path);
             }
-        } catch (java.io.IOException | RuntimeException ignored) {
+        } catch (java.io.IOException | RuntimeException _) {
             // Fall through to the empty list below.
         }
         return new ArrayList<>();

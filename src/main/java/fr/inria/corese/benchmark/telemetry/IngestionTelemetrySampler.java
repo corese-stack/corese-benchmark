@@ -77,7 +77,7 @@ public final class IngestionTelemetrySampler implements AutoCloseable {
         try {
             long elapsedMs = elapsedMsSinceStart();
             points.add(new TelemetryPoint(elapsedMs, triplesSupplier.getAsLong(), currentHeapUsedMb()));
-        } catch (RuntimeException e) {
+        } catch (RuntimeException _) {
             // A failing sample must never kill the scheduler or the ingestion it observes.
         }
     }
@@ -124,7 +124,7 @@ public final class IngestionTelemetrySampler implements AutoCloseable {
             if (!executor.awaitTermination(2, TimeUnit.SECONDS)) {
                 executor.shutdownNow();
             }
-        } catch (InterruptedException e) {
+        } catch (InterruptedException _) {
             executor.shutdownNow();
             Thread.currentThread().interrupt();
         }

@@ -154,22 +154,29 @@ public record FileResult(
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (!(o instanceof FileResult other)) return false;
-        return triples == other.triples &&
-                loadingTimeMs == other.loadingTimeMs &&
-                Double.compare(other.throughputTriplesPerSec, throughputTriplesPerSec) == 0 &&
-                Double.compare(other.memoryBeforeMb, memoryBeforeMb) == 0 &&
-                Double.compare(other.memoryAfterMb, memoryAfterMb) == 0 &&
-                Double.compare(other.memoryDeltaMb, memoryDeltaMb) == 0 &&
-                Double.compare(other.cpuPercent, cpuPercent) == 0 &&
-                Objects.equals(engine, other.engine) &&
-                Objects.equals(dataset, other.dataset) &&
-                Objects.equals(file, other.file) &&
-                Objects.equals(diskFootprintBytes, other.diskFootprintBytes) &&
-                status == other.status &&
-                Objects.equals(errorMessage, other.errorMessage) &&
-                Arrays.equals(repetitionsMs, other.repetitionsMs) &&
-                Objects.equals(timeSeries, other.timeSeries);
+        if (!(o instanceof FileResult(
+                String otherEngine, String otherDataset, String otherFile, long otherTriples,
+                long otherLoadingTimeMs, double otherThroughputTriplesPerSec,
+                double otherMemoryBeforeMb, double otherMemoryAfterMb, double otherMemoryDeltaMb,
+                double otherCpuPercent, long[] otherRepetitionsMs, List<TelemetryPoint> otherTimeSeries,
+                Long otherDiskFootprintBytes, FileStatus otherStatus, String otherErrorMessage))) {
+            return false;
+        }
+        return triples == otherTriples &&
+                loadingTimeMs == otherLoadingTimeMs &&
+                Double.compare(otherThroughputTriplesPerSec, throughputTriplesPerSec) == 0 &&
+                Double.compare(otherMemoryBeforeMb, memoryBeforeMb) == 0 &&
+                Double.compare(otherMemoryAfterMb, memoryAfterMb) == 0 &&
+                Double.compare(otherMemoryDeltaMb, memoryDeltaMb) == 0 &&
+                Double.compare(otherCpuPercent, cpuPercent) == 0 &&
+                Objects.equals(engine, otherEngine) &&
+                Objects.equals(dataset, otherDataset) &&
+                Objects.equals(file, otherFile) &&
+                Objects.equals(diskFootprintBytes, otherDiskFootprintBytes) &&
+                status == otherStatus &&
+                Objects.equals(errorMessage, otherErrorMessage) &&
+                Arrays.equals(repetitionsMs, otherRepetitionsMs) &&
+                Objects.equals(timeSeries, otherTimeSeries);
     }
 
     @Override
